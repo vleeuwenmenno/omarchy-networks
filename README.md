@@ -17,6 +17,7 @@ Wi-Fi, wired, DNS and every VPN, in one panel in the [Omarchy](https://omarchy.o
 - **Speed test**: latency, packet loss, download and upload on the link that carries your traffic.
 - **VPN**: NetworkManager WireGuard, OpenVPN and friends. Each tunnel has its own switch and nothing disconnects another, so tunnels that only carry certain addresses can run side by side. It only warns when two tunnels both claim all your traffic.
 - **Mullvad**: every country and city with search and favourites, plus lockdown mode, local network access and connect-on-startup.
+- **Cloudflare WARP**: connect (personal or Zero Trust), see the mode, what it carries and the latency, and switch between WARP and Mullvad in one click.
 - **NetBird** and **Tailscale**: connect, pick an exit node, browse peers and copy their addresses.
 - **The bar icon** shows how you are connected: wired, or Wi-Fi with its generation (4, 5, 6, 6E, 7), and a dot while a VPN is up.
 
@@ -81,7 +82,7 @@ Omarchy with its Quickshell shell, and:
 
 - **NetworkManager** (`nmcli`), `iproute2` (`ip`), `iw`, `ping`, `wl-clipboard` (`wl-copy`)
 - Omarchy's own helpers: `omarchy-network-qr`, `omarchy-network-password`, `omarchy-network-band`, `omarchy-network-speedtest` and `omarchy-dns`
-- Optional, per tab: [`mullvad`](https://mullvad.net), [`netbird`](https://netbird.io), [`tailscale`](https://tailscale.com), and `wg-quick` for WireGuard interfaces NetworkManager does not manage
+- Optional, per tab: [`mullvad`](https://mullvad.net), [`warp-cli`](https://developers.cloudflare.com/warp-client/get-started/linux/), [`netbird`](https://netbird.io), [`tailscale`](https://tailscale.com), and `wg-quick` for WireGuard interfaces NetworkManager does not manage
 
 ## Permissions
 

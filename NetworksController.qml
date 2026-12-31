@@ -5,7 +5,7 @@ import "model/Mullvad.js" as Mullvad
 import "model/Demo.js" as Demo
 
 // Owns tunnel state and every command that changes it. The panel talks to this
-// and knows nothing about nmcli, netbird, mullvad or wg-quick.
+// and knows nothing about nmcli, netbird, mullvad, warp-cli or wg-quick.
 //
 // Tunnels are independent: toggling one never touches another. That is the
 // whole point, because split-tunnel VPNs are meant to run side by side.
@@ -84,6 +84,12 @@ Item {
   property var _queue: []
   property var _queueDone: null
 
+  // The tunnel of a backend that only ever has one, or null.
+  function tunnelOf(backend) {
+    var l = view.filter(function(t) { return t.backend === backend })
+    return l.length > 0 ? l[0] : null
+  }
+
   function refresh() {
     if (demo) { _applyPoll(Demo.VPN_POLL); return }
     if (!pollProcess.running) pollProcess.running = true
@@ -97,6 +103,23 @@ Item {
     var next = {}
     for (var k in pending) next[k] = pending[k]
     next[tunnel.id] = !(tunnel.up || tunnel.connecting)
+    pending = next
+    pendingExpiry.restart()
+    lastError = ""
+    _run(cmds)
+  }
+
+  // Swap one tunnel for another. The one place a click touches two tunnels, and
+  // only ever from a button that says so.
+  function switchTunnel(from, to) {
+    if (demo) return
+    if (actionProcess.running) return
+    var cmds = Compose.switchCommands(from, to)
+    if (cmds.length === 0) return
+    var next = {}
+    for (var k in pending) next[k] = pending[k]
+    next[from.id] = false
+    next[to.id] = true
     pending = next
     pendingExpiry.restart()
     lastError = ""

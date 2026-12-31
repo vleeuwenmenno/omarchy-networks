@@ -5,6 +5,7 @@
 .import "Mullvad.js" as Mullvad
 .import "WireGuard.js" as WG
 .import "Tailscale.js" as Tailscale
+.import "Warp.js" as Warp
 
 // One shell invocation gathers every backend's state, so a poll is one process
 // instead of seven and every section describes the same instant. Each command
@@ -17,10 +18,13 @@ var POLL_SCRIPT = [
   "m NB; t netbird status --json",
   "m NBN; t netbird networks list",
   "m TS; t tailscale status --json",
-  "m INST; for c in netbird tailscale mullvad nmcli; do command -v \"$c\" >/dev/null 2>&1 && echo \"$c\"; done",
+  "m INST; for c in netbird tailscale mullvad warp-cli nmcli; do command -v \"$c\" >/dev/null 2>&1 && echo \"$c\"; done",
   "m MV; t mullvad status --json",
   "m MVR; t mullvad relay get",
   "m MVS; { t mullvad lockdown-mode get; t mullvad lan get; t mullvad auto-connect get; }",
+  "m WP; t " + Warp.STATUS_ARGS.join(" "),
+  "m WPS; t " + Warp.SETTINGS_ARGS.join(" "),
+  "m WPT; t " + Warp.STATS_ARGS.join(" "),
   "m LINKS; t ip -j link show type wireguard",
   "m R4; t ip -j route show table all",
   "m R6; t ip -j -6 route show table all"
@@ -54,6 +58,9 @@ function build(text) {
     tunnels.push(mv)
   }
 
+  var wp = Warp.parseStatus(sec.WP || "", sec.WPS || "", sec.WPT || "")
+  if (wp) tunnels.push(wp)
+
   var owned = tunnels.map(function(t) { return t.device }).filter(function(d) { return d !== "" })
   WG.fromLinks(WG.parseLinks(sec.LINKS || ""), owned).forEach(function(t) {
     tunnels.push(WG.withRoutes(t, routes[t.device] || []))
@@ -85,12 +92,23 @@ function toggleCommands(tunnel) {
   if (tunnel.backend === "netbird") return [up ? NetBird.DOWN_ARGS : NetBird.UP_ARGS]
   if (tunnel.backend === "tailscale") return [up ? Tailscale.DOWN_ARGS : Tailscale.UP_ARGS]
   if (tunnel.backend === "mullvad") return [up ? Mullvad.DISCONNECT_ARGS : Mullvad.CONNECT_ARGS]
+  if (tunnel.backend === "warp") return [up ? Warp.DISCONNECT_ARGS : Warp.CONNECT_ARGS]
   if (tunnel.backend === "wireguard") {
     var iface = tunnel.device
     if (!WG.validInterface(iface)) return []
     return [up ? WG.downArgs(iface) : WG.upArgs(iface)]
   }
   return []
+}
+
+// Swap one full tunnel for another: `from` goes down before `to` comes up, so
+// they never fight over the default route. Traffic is untunnelled in between.
+function switchCommands(from, to) {
+  if (!from || !to || !from.up || to.up || to.connecting) return []
+  var down = from.backend === "mullvad" ? [Mullvad.DISCONNECT_WAIT_ARGS] : toggleCommands(from)
+  var up = toggleCommands(to)
+  if (down.length === 0 || up.length === 0) return []
+  return down.concat(up)
 }
 
 // Toggle a NetBird exit node: picking the selected one clears it.

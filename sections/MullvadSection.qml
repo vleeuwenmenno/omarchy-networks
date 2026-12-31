@@ -121,6 +121,11 @@ SectionBase {
       out.push({ type: "text", tone: "urgent", text: "Lockdown mode is on: all traffic is blocked until Mullvad connects." })
     if (vpn.note !== "") out.push({ type: "text", text: vpn.note })
 
+    var wp = vpn.tunnelOf("warp")
+    if (wp && wp.up && !t.up && !t.connecting)
+      out.push({ type: "button", action: "switch", glyph: theme.glyphs.refresh,
+                 title: "Switch from WARP to Mullvad", detail: "Disconnects WARP first" })
+
     out = out.concat(settingsItems(t))
 
     out.push({ type: "field", key: "search", label: "", initial: query, placeholder: "Search countries and cities" })
@@ -175,6 +180,7 @@ SectionBase {
 
   onItemActivated: function(item) {
     if (item.action === "toggle") vpn.toggle(item.tunnel)
+    else if (item.action === "switch") vpn.switchTunnel(vpn.tunnelOf("warp"), tunnel)
     else if (item.action === "location") vpn.connectMullvad(tunnel, item.country, item.city)
     else if (item.action === "favorite") toggleFavorite(item.country)
     else if (item.action === "setting") {

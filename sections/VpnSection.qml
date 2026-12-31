@@ -1,13 +1,13 @@
 import QtQuick
 
-// Every tunnel except NetBird (which has its own section). Each switch is
+// Every tunnel without a section of its own. Each switch is
 // independent: split-tunnel VPNs are meant to run side by side.
 SectionBase {
   id: root
 
   required property var vpn
 
-  readonly property var tunnels: vpn.view.filter(function(t) { return t.kind !== "mesh" && t.backend !== "mullvad" })
+  readonly property var tunnels: vpn.view.filter(function(t) { return t.kind !== "mesh" && t.backend !== "mullvad" && t.backend !== "warp" })
 
   items: {
     var out = []

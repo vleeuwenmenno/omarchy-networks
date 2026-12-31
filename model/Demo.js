@@ -77,6 +77,11 @@ var MULLVAD = JSON.stringify({
   details: { location: { city: "Gothenburg", country: "Sweden", ipv4: "203.0.113.7" }, locked_down: false }
 })
 
+var WARP_SETTINGS = JSON.stringify({ settings: {
+  operation_mode: "warp+doh", organization: "example-team", split_tunnel_mode: "exclude",
+  split_tunnel_ips: ["10.0.0.0/8", "192.168.0.0/16"], split_tunnel_hosts: [], switch_locked: false
+} })
+
 var VPN_POLL = [
   "@@NM",
   "Wired connection 1:00000000-0000-4000-8000-000000000001:802-3-ethernet:enp5s0:activated:/run/NetworkManager/system-connections/Wired connection 1.nmconnection",
@@ -96,13 +101,15 @@ var VPN_POLL = [
   "    Network: 0.0.0.0/0, ::/0",
   "    Status: Not Selected",
   "",
-  "@@INST", "netbird", "tailscale", "mullvad", "nmcli",
+  "@@INST", "netbird", "tailscale", "mullvad", "warp-cli", "nmcli",
   "@@MV", MULLVAD,
   "@@MVR", "Generic constraints", "    Location:               city got, se",
   "@@MVS",
   "Block traffic when the VPN is disconnected: off",
   "Local network sharing setting: block",
   "Autoconnect: off",
+  "@@WP", JSON.stringify({ status: "Disconnected", reason: "Manual" }),
+  "@@WPS", WARP_SETTINGS,
   "@@LINKS",
   "[{\"ifname\":\"wg-office\"}]",
   "@@R4",

@@ -15,7 +15,7 @@ import "model/Demo.js" as Demo
 // shows lives in sections/, and each section talks to its own controller:
 //
 //   Network  -> NetworkController   (links, addressing, traffic)
-//   VPN      -> NetworksController  (NetworkManager, Mullvad, WireGuard)
+//   VPN      -> NetworksController  (NetworkManager, Mullvad, WARP, WireGuard)
 //   NetBird  -> NetworksController  (the same controller; its own concepts)
 //
 // A new feature is a new section file and one entry in `sections` below.
@@ -57,6 +57,7 @@ Panel {
       vpn: "",
       mesh: "",
       mullvad: "",
+      warp: "\uf0c2",
       exit: "\uf0ac",
       wifi: "\uf1eb",
       ethernet: String.fromCodePoint(0xF0200),
@@ -79,7 +80,7 @@ Panel {
   // ---- Sections ----------------------------------------------------------
 
   function vpnTunnels() {
-    return vpnState.view.filter(function(t) { return t.kind !== "mesh" && t.backend !== "mullvad" })
+    return vpnState.view.filter(function(t) { return t.kind !== "mesh" && t.backend !== "mullvad" && t.backend !== "warp" })
   }
   function mullvadTunnel() {
     var l = vpnState.view.filter(function(t) { return t.backend === "mullvad" })
@@ -94,6 +95,7 @@ Panel {
   readonly property var tabContent: ({
     vpn: vpnTunnels().length > 0,
     mullvad: mullvadTunnel() !== null,
+    warp: vpnState.tunnelOf("warp") !== null,
     netbird: meshTunnel("netbird") !== null,
     tailscale: meshTunnel("tailscale") !== null
   })
@@ -115,6 +117,8 @@ Panel {
     add("vpn", "VPN", up > 0 ? String(up) : "", vpnState.warning !== "", vpnSection)
     var mv = mullvadTunnel()
     add("mullvad", "Mullvad", mv && mv.up ? "on" : "", false, mullvadSection)
+    var wp = vpnState.tunnelOf("warp")
+    add("warp", "WARP", wp && wp.up ? "on" : "", vpnState.warning !== "" && !!(wp && wp.up && wp.fullTunnel), warpSection)
     var nb = meshTunnel("netbird")
     add("netbird", "NetBird", nb && nb.up ? "on" : "", false, netbirdSection)
     var ts = meshTunnel("tailscale")
@@ -330,6 +334,19 @@ Panel {
       cursorActive: root.cursorActive
       expanded: root.expanded
       onGroupToggled: function(key) { root.toggleGroup(key) }
+      onCursorRequested: function(o) { root.cursorActive = true; root.cursor = o }
+      onCloseRequested: root.close()
+    }
+  }
+
+  Component {
+    id: warpSection
+    WarpSection {
+      theme: root.theme
+      panelOpen: root.opened
+      vpn: vpnState
+      cursor: root.cursor
+      cursorActive: root.cursorActive
       onCursorRequested: function(o) { root.cursorActive = true; root.cursor = o }
       onCloseRequested: root.close()
     }

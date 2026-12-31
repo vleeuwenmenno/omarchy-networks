@@ -6,6 +6,7 @@
 var TABS = [
   { id: "vpn", label: "VPN", tool: "nmcli" },
   { id: "mullvad", label: "Mullvad", tool: "mullvad" },
+  { id: "warp", label: "WARP", tool: "warp-cli" },
   { id: "netbird", label: "NetBird", tool: "netbird" },
   { id: "tailscale", label: "Tailscale", tool: "tailscale" }
 ]
@@ -54,6 +55,17 @@ var GUIDES = {
       { stage: "install", label: "Install", command: "omarchy pkg add mullvad-vpn", run: true },
       { stage: "start", label: "Start the daemon", command: "sudo systemctl enable --now mullvad-daemon", run: true },
       { stage: "login", label: "Log in", command: "mullvad account login" }
+    ]
+  },
+  warp: {
+    name: "Cloudflare WARP",
+    note: "WARP is Cloudflare's VPN, for personal use or a company's Zero Trust network. Registering asks you to accept Cloudflare's terms; to join a company, add its team name to the command.",
+    docs: "https://developers.cloudflare.com/warp-client/get-started/linux/",
+    steps: [
+      // From the AUR, so shown to copy rather than run for you.
+      { stage: "install", label: "Install (AUR)", command: "omarchy pkg aur add cloudflare-warp-bin" },
+      { stage: "start", label: "Start the daemon", command: "sudo systemctl enable --now warp-svc", run: true },
+      { stage: "login", label: "Register", command: "warp-cli registration new" }
     ]
   },
   netbird: {

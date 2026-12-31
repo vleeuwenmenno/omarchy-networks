@@ -4,10 +4,10 @@
 //
 // Unified tunnel row, produced by every backend model:
 //   {
-//     id:         "<backend>:<stable key>"   e.g. "nm:<uuid>", "netbird", "mullvad", "wg:<iface>"
-//     backend:    "networkmanager" | "netbird" | "mullvad" | "wireguard"
+//     id:         "<backend>:<stable key>"   e.g. "nm:<uuid>", "netbird", "mullvad", "warp", "wg:<iface>"
+//     backend:    "networkmanager" | "netbird" | "tailscale" | "mullvad" | "warp" | "wireguard"
 //     label:      display name
-//     kind:       "wireguard" | "vpn" | "mesh" | "mullvad"
+//     kind:       "wireguard" | "vpn" | "mesh" | "mullvad" | "warp"
 //     up:         boolean, tunnel is carrying traffic
 //     connecting: boolean, activation in flight
 //     device:     kernel interface name when up, "" otherwise
@@ -23,7 +23,7 @@ var GLYPH_UP = ""
 // them and lists a volatile profile. They belong on their own backend.
 function isForeignDevice(device) {
   var d = String(device || "")
-  return d === "wt0" || d === "tailscale0" || /-mullvad$/.test(d) || /^wg\d*-mullvad/.test(d)
+  return d === "wt0" || d === "tailscale0" || d === "CloudflareWARP" || /-mullvad$/.test(d) || /^wg\d*-mullvad/.test(d)
 }
 
 // nmcli -t escapes ":" and "\" inside a field with a backslash.

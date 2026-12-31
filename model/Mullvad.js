@@ -8,6 +8,8 @@
 var STATUS_ARGS = ["mullvad", "status", "--json"]
 var CONNECT_ARGS = ["mullvad", "connect"]
 var DISCONNECT_ARGS = ["mullvad", "disconnect"]
+// Returns once the firewall is down again, so another VPN can connect.
+var DISCONNECT_WAIT_ARGS = ["timeout", "15", "mullvad", "disconnect", "--wait"]
 var DEVICE = "wg0-mullvad"
 var RELAY_LIST_ARGS = ["mullvad", "relay", "list"]
 var RELAY_GET_ARGS = ["mullvad", "relay", "get"]

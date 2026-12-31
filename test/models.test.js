@@ -879,3 +879,82 @@ test("wifi: profile check output that is incomplete or malformed is refused", ()
   assert.equal(Wifi.parseProfiles("connection.uuid:11111111-1111-1111-1111-111111111111\nconnection.type:802-11-wireless\ndone"), null)
   assert.equal(Wifi.parseProfiles("garbage\n--\ndone"), null)
 })
+
+// ---- Cloudflare WARP ------------------------------------------------------
+
+const Warp = load("Warp.js")
+const WARP_UP = '{"status":"Connected","reason":"NetworkHealthy"}'
+const WARP_DOWN = '{"status":"Disconnected","reason":"Manual"}'
+const warpSettings = (over) => JSON.stringify({ settings: Object.assign({
+  operation_mode: "warp+doh", organization: "example", split_tunnel_mode: "exclude",
+  split_tunnel_ips: ["10.0.0.0/8"], split_tunnel_hosts: ["a.example"], switch_locked: false }, over) })
+
+test("warp: connected in exclude mode is a full tunnel", () => {
+  const t = Warp.parseStatus(WARP_UP, warpSettings(), '{"protocol":"WireGuard","estimated_latency_ms":57}')
+  assert.equal(t.up, true)
+  assert.equal(t.fullTunnel, true)
+  assert.equal(t.detail, "example · Traffic and DNS (HTTPS)")
+  assert.deepEqual(t.stats, { protocol: "WireGuard", latency: 57 })
+  assert.equal(Warp.splitSummary(t.info), "All but 2 routes")
+})
+
+test("warp: include, DNS-only and proxy modes do not take all traffic", () => {
+  const full = (over) => Warp.parseStatus(WARP_UP, warpSettings(over), "").fullTunnel
+  assert.equal(full({ split_tunnel_mode: "include" }), false)
+  assert.equal(full({ operation_mode: "doh" }), false)
+  assert.equal(full({ operation_mode: "proxy" }), false)
+  assert.equal(full({ operation_mode: "tunnel_only" }), true)
+})
+
+test("warp: no tunnel without a daemon, accepted terms or a registration", () => {
+  assert.equal(Warp.parseStatus("", "", ""), null)
+  assert.equal(Warp.parseStatus("Please accept the WARP Terms of Service", "", ""), null)
+  assert.equal(Warp.parseStatus('{"status":"Unable","reason":"RegistrationMissing"}', "", ""), null)
+  assert.equal(Warp.parseStatus('{"status":"Unable","reason":{"RegistrationMissing":{}}}', "", ""), null)
+})
+
+test("warp: other states, and a client whose settings cannot be read", () => {
+  assert.equal(Warp.parseStatus('{"status":"Connecting","reason":"x"}', "", "").connecting, true)
+  assert.equal(Warp.parseStatus('{"status":"Unable","reason":"NoNetwork"}', "", "").detail, "No network")
+  assert.equal(Warp.parseStatus('{"status":"Unable","reason":"DNSFailure"}', "", "").detail, "Dns failure")
+  assert.equal(Warp.parseStatus(WARP_DOWN, "", "").detail, "")
+  const unread = Warp.parseStatus(WARP_UP, "", "")
+  assert.equal(unread.fullTunnel, true) // the client's default
+  assert.equal(Warp.splitSummary(unread.info), "")
+  const odd = Warp.parseStatus(WARP_UP, warpSettings({ operation_mode: { proxy: 40000 }, split_tunnel_ips: { bad: true } }), '{"protocol":{"wg":1}}')
+  assert.equal(odd.info.mode, "")
+  assert.equal(Warp.splitSummary(odd.info), "All but 1 route")
+  assert.equal(odd.stats.protocol, "")
+})
+
+test("warp: CloudflareWARP is ignored by NetworkManager and WireGuard, and AUR install stays copy-only", () => {
+  assert.equal(Shared.isForeignDevice("CloudflareWARP"), true)
+  assert.deepEqual(WG.fromLinks(["CloudflareWARP"], []), [])
+  assert.equal(Tools.guideState("warp", {}), "missing")
+  assert.equal(Tools.guideState("warp", { "warp-cli": true }), "idle")
+  assert.deepEqual(Tools.stepsFor("warp", "missing").map((s) => s.stage), ["install", "start", "login"])
+  assert.deepEqual(Tools.stepsFor("warp", "idle").map((s) => s.stage), ["start", "login"])
+  assert.equal(Tools.GUIDES.warp.steps.find((s) => s.stage === "install").run, undefined)
+})
+
+function pollWith(mullvad, warp) {
+  const b = Compose.build(["@@MV", JSON.stringify({ state: mullvad, details: {} }), "@@WP", warp, "@@WPS", warpSettings()].join("\n"))
+  return { b, by: Object.fromEntries(b.tunnels.map((t) => [t.id, t])) }
+}
+
+test("compose: WARP toggles, and conflicts with Mullvad when both are up", () => {
+  const { b, by } = pollWith("connected", WARP_UP)
+  assert.equal(b.warning, "Mullvad and Cloudflare WARP both route all traffic")
+  assert.deepEqual(Compose.toggleCommands(by.warp), [["warp-cli", "--no-ansi", "disconnect"]])
+  assert.deepEqual(Compose.switchCommands(by.warp, by.mullvad), []) // both up: nothing to swap
+})
+
+test("compose: switching disconnects the old tunnel before connecting the new one", () => {
+  const a = pollWith("disconnected", WARP_UP).by
+  assert.deepEqual(Compose.switchCommands(a.warp, a.mullvad), [["warp-cli", "--no-ansi", "disconnect"], ["mullvad", "connect"]])
+  const c = pollWith("connected", WARP_DOWN).by
+  assert.deepEqual(Compose.switchCommands(c.mullvad, c.warp), [["timeout", "15", "mullvad", "disconnect", "--wait"], ["warp-cli", "--no-ansi", "connect"]])
+  assert.deepEqual(Compose.switchCommands(null, c.warp), [])
+  assert.deepEqual(Compose.switchCommands(c.mullvad, Object.assign({}, c.warp, { connecting: true })), [])
+  assert.deepEqual(Compose.switchCommands(c.mullvad, { id: "x", backend: "unknown", up: false, connecting: false }), [])
+})
